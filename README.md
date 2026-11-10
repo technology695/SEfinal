@@ -1,2 +1,1 @@
-# SEfinal
-软工大作业
+# SEfinal 软件工程Git实验
