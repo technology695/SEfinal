@@ -13,7 +13,7 @@
 | 层 | 技术 |
 |---|---|
 | 后端 | Python + Flask + SQLAlchemy（纯面向对象） |
-| 数据库 | MySQL 8（phpStudy 自带） |
+| 数据库 | MySQL 5.7（phpStudy 自带，兼容 8） |
 | 大模型 | Ollama + Qwen2.5（本地开源，OpenAI 兼容接口） |
 | 前端 | Bootstrap + 原生 JS |
 
@@ -29,10 +29,14 @@
 │   ├── extensions.py         # db = SQLAlchemy()
 │   ├── constants.py          # 业务常量 / 枚举白名单
 │   ├── models.py             # 8 张表的 ORM 模型（类图来源）
-│   ├── agent/                # 智能体模块
+│   ├── agent/                # 智能体模块（感知-决策-执行闭环）
 │   │   ├── llm_client.py     # Ollama 客户端 + 结果缓存
 │   │   ├── parser.py         # 需求解析智能体（自然语言 → 结构化）
-│   │   └── matcher.py        # 匹配推荐智能体（打分 + 推荐理由）
+│   │   ├── matcher.py        # 家长找老师匹配智能体
+│   │   ├── order_matcher.py  # 老师找学生反向匹配智能体
+│   │   ├── advisor.py        # 通用咨询问答智能体
+│   │   ├── assistant.py      # 意图路由 + 编排（统一入口）
+│   │   └── logs.py           # 匹配日志落库（决策留痕）
 │   ├── routes/               # 路由
 │   └── templates/            # 页面
 ├── sql/schema.sql            # 建表 DDL + 数据字典（数据库课核心）
@@ -100,12 +104,15 @@ set DB_NAME=tutor_platform
 
 ## 五、智能体说明（软工课重点）
 
-两个智能体都走「感知 → 决策 → 执行」闭环，属于**大模型型**（本地 Ollama + Qwen2.5）：
+统一入口 `AssistantAgent` 做意图路由（咨询 / 找老师 / 找学生），分发到五个智能体，全部走「感知 → 决策 → 执行」闭环，属于**大模型型**（本地 Ollama + Qwen2.5，带缓存）：
 
-| 智能体 | 感知 | 决策 | 执行 |
+| 智能体 | 感知 perceive | 决策 decide | 执行 execute |
 |---|---|---|---|
-| 需求解析 | 家长自然语言描述 | LLM 抽取结构化字段 | 回填表单 / 落库生成需求单 |
-| 匹配推荐 | 结构化需求 + 教员档案 | 规则粗筛 + LLM 打分排序 | 输出 Top-N + 推荐理由 |
+| AssistantAgent（意图路由） | 识别 chat / 找老师 / 找学生 | 分发到对应智能体 | 写 match_logs + 补全卡片 |
+| ParserAgent（需求解析） | 家长自然语言 | LLM 抽取结构化字段 | 白名单校验 + 序列化 |
+| MatcherAgent（找老师） | 结构化需求 + 教员档案 | 规则粗筛 + LLM 精排 + 性别加分 | Top-N + 推荐理由 |
+| OrderMatcherAgent（找学生） | 老师授课偏好 + 需求单 | 规则粗筛 + LLM 精排 | 推荐需求单 |
+| AdvisorAgent（咨询） | 家教常见问题 | LLM 生成回答 | 规整文本 |
 
 - **缓存**：所有 LLM 输出按「模型+提示词」哈希存入 `llm_cache` 表，命中秒回（CPU 环境下的关键优化，也是软工课「带缓存」的及格点）。
 - **可追溯**：匹配结果写入 `match_logs` 表，记录决策分支与打分明细，便于报告「智能体决策正确性验证」。
