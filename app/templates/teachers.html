@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}教员列表 · 家教信息平台{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0">平台教员</h1>
+    <span class="text-muted">共 {{ teachers|length }} 名</span>
+  </div>
+
+  <div class="row">
+    {% for u, p in teachers %}
+    <div class="col-md-6 mb-3">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <span class="fw-bold fs-5">{{ p.real_name or u.nickname }}</span>
+              <span class="badge text-bg-light border ms-1">{{ p.gender or '不限' }}</span>
+            </div>
+            <span class="text-warning">⭐ {{ p.rating }}</span>
+          </div>
+          <p class="text-muted small mb-2">
+            {{ p.school or '' }}{% if p.major %} · {{ p.major }}{% endif %}{% if p.degree %} · {{ p.degree }}{% endif %}
+          </p>
+          <table class="table table-sm mb-0">
+            <tr><th class="text-muted fw-normal" style="width: 90px;">擅长学科</th><td>{{ p.teach_subjects|join('、') if p.teach_subjects else '—' }}</td></tr>
+            <tr><th class="text-muted fw-normal">授课年级</th><td>{{ p.teach_grades|join('、') if p.teach_grades else '—' }}</td></tr>
+            <tr><th class="text-muted fw-normal">所在区域</th><td>{{ p.region or '—' }}</td></tr>
+            <tr><th class="text-muted fw-normal">期望时薪</th><td>¥{{ p.expected_rate|int }} / 小时</td></tr>
+            <tr><th class="text-muted fw-normal">教龄</th><td>{{ p.experience_years }} 年</td></tr>
+            <tr><th class="text-muted fw-normal">空闲时间</th><td>{{ p.free_time or '—' }}</td></tr>
+          </table>
+          {% if p.intro %}<div class="mt-2 text-secondary small">{{ p.intro }}</div>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+{% endblock %}

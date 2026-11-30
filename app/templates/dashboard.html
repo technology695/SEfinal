@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}首页 · 家教信息平台{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="mb-1">家教信息平台</h1>
+      <p class="text-muted mb-0">家长发布需求 · 智能体匹配教员 · 本地大模型（Qwen2.5）</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('crud.order_new') }}" class="btn btn-primary">＋ 发布新需求</a>
+      <a href="{{ url_for('crud.orders') }}" class="btn btn-outline-primary">需求单管理</a>
+    </div>
+  </div>
+
+  <div class="row mb-4">
+    <div class="col-4">
+      <div class="card text-center"><div class="card-body py-3">
+        <div class="fs-3 fw-bold">{{ order_count }}</div>
+        <div class="text-muted small">需求单总数</div>
+      </div></div>
+    </div>
+    <div class="col-4">
+      <div class="card text-center"><div class="card-body py-3">
+        <div class="fs-3 fw-bold text-success">{{ published_count }}</div>
+        <div class="text-muted small">已发布需求</div>
+      </div></div>
+    </div>
+    <div class="col-4">
+      <div class="card text-center"><div class="card-body py-3">
+        <div class="fs-3 fw-bold text-primary">{{ teachers|length }}</div>
+        <div class="text-muted small">注册教员</div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+      <span>最新需求单</span>
+      <a href="{{ url_for('crud.orders') }}" class="small text-decoration-none">查看全部 →</a>
+    </div>
+    <div class="card-body p-0">
+      {% if orders %}
+      <table class="table table-hover mb-0 align-middle">
+        <thead><tr>
+          <th>单号</th><th>年级</th><th>学科</th><th>地点</th><th>时薪</th><th>发布人</th><th>状态</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for o in orders %}
+          <tr>
+            <td class="text-muted">{{ o.full_no or o.order_no }}</td>
+            <td>{{ o.grade }}</td>
+            <td>{{ o.subject }}</td>
+            <td>{{ o.location or '—' }}</td>
+            <td>{{ o.hourly_rate or '面议' }}</td>
+            <td>{{ users.get(o.publisher_id).nickname if users.get(o.publisher_id) else '—' }}</td>
+            <td><span class="badge text-bg-{{ STATUS_BADGE.get(o.status, 'secondary') }}">{{ STATUS_LABEL.get(o.status, o.status) }}</span></td>
+            <td><a href="{{ url_for('crud.order_detail', order_id=o.id) }}" class="btn btn-sm btn-outline-primary">详情</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="p-4 text-muted text-center">还没有需求单，点右上角「发布新需求」发布第一条。</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+      <span>平台教员</span>
+      <a href="{{ url_for('main.teachers') }}" class="small text-decoration-none">查看全部 →</a>
+    </div>
+    <div class="card-body p-0">
+      {% if teachers %}
+      <table class="table table-hover mb-0 align-middle">
+        <thead><tr>
+          <th>姓名</th><th>性别</th><th>擅长学科</th><th>授课年级</th><th>区域</th><th>时薪</th><th>评分</th>
+        </tr></thead>
+        <tbody>
+        {% for u, p in teachers %}
+          <tr>
+            <td class="fw-semibold">{{ p.real_name or u.nickname }}</td>
+            <td>{{ p.gender or '不限' }}</td>
+            <td>{{ p.teach_subjects|join('、') if p.teach_subjects else '—' }}</td>
+            <td>{{ p.teach_grades|join('、') if p.teach_grades else '—' }}</td>
+            <td>{{ p.region or '—' }}</td>
+            <td>¥{{ p.expected_rate|int }}</td>
+            <td>⭐ {{ p.rating }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="p-4 text-muted text-center">暂无教员。</div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

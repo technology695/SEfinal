@@ -1,0 +1,16 @@
+# 家教平台智能体模型：Qwen2.5-1.5B-Instruct（CPU 推理，低内存）
+# 用法：ollama create qwen2.5:1.5b -f scripts\qwen2.5-1.5b.Modelfile
+FROM D:/ollama/gguf/qwen2.5-1.5b-instruct-q4_k_m.gguf
+
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{- end }}
+{{- if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{- end }}<|im_start|>assistant
+"""
+
+PARAMETER stop <|im_start|>
+PARAMETER stop <|im_end|>
+PARAMETER temperature 0.2
+PARAMETER num_ctx 2048

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}需求单管理 · 家教信息平台{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">家教需求单（增删改查演示）</h3>
+  <a class="btn btn-primary" href="{{ url_for('crud.order_new') }}">+ 发布新需求</a>
+</div>
+
+<div class="card">
+  <div class="card-body table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>编号</th><th>年级</th><th>学科</th><th>地点</th><th>时薪</th><th>状态</th><th>发布人</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td>{{ o.full_no or o.order_no }}</td>
+          <td>{{ o.grade }}</td>
+          <td>{{ o.subject }}</td>
+          <td>{{ o.location or '—' }}</td>
+          <td>{{ o.hourly_rate }}</td>
+          <td><span class="badge bg-{{ badge(o.status) }}">{{ label(o.status) }}</span></td>
+          <td>{{ users.get(o.publisher_id).nickname if users.get(o.publisher_id) else o.publisher_id }}</td>
+          <td class="text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('crud.order_detail', order_id=o.id) }}">详情</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('crud.order_edit', order_id=o.id) }}">编辑</a>
+            <form class="d-inline" method="post" action="{{ url_for('crud.order_offline', order_id=o.id) }}" onsubmit="return confirm('确认下架？')">
+              <button class="btn btn-sm btn-outline-warning">下架</button>
+            </form>
+            <form class="d-inline" method="post" action="{{ url_for('crud.order_delete', order_id=o.id) }}" onsubmit="return confirm('确认删除？')">
+              <button class="btn btn-sm btn-outline-danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">暂无需求单，点右上角「发布新需求」创建一条</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

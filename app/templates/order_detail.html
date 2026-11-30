@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}需求单详情 · 家教信息平台{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">需求单详情</h3>
+  <div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('crud.orders') }}">返回列表</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('crud.order_edit', order_id=order.id) }}">编辑</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold d-flex justify-content-between">
+        <span>基本信息</span>
+        <span class="badge bg-{{ badge(order.status) }}">{{ label(order.status) }}</span>
+      </div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th style="width:130px">编号</th><td>{{ order.full_no or order.order_no }}</td></tr>
+            <tr><th>年级 / 学科</th><td>{{ order.grade }} / {{ order.subject }}</td></tr>
+            <tr><th>上课地点</th><td>{{ order.location or '—' }}</td></tr>
+            <tr><th>学生性别</th><td>{{ order.student_gender }}</td></tr>
+            <tr><th>时薪</th><td>{{ order.hourly_rate }}（档位 {{ order.rate_bucket or '—' }}）</td></tr>
+            <tr><th>教材版本</th><td>{{ order.textbook_version or '—' }}</td></tr>
+            <tr><th>学生情况</th><td>{{ order.student_info or '—' }}</td></tr>
+            <tr><th>教员要求</th><td>{{ order.teacher_requirement or '—' }}</td></tr>
+            <tr><th>联系微信</th><td>{{ order.contact_wechat or '—' }}</td></tr>
+            <tr><th>发布人</th><td>{{ users.get(order.publisher_id).nickname if users.get(order.publisher_id) else order.publisher_id }}</td></tr>
+            <tr><th>创建时间</th><td>{{ order.created_at }}</td></tr>
+            {% if order.reject_reason %}<tr><th>拒绝原因</th><td class="text-danger">{{ order.reject_reason }}</td></tr>{% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header fw-semibold">审核 / 状态流转</div>
+      <div class="card-body d-flex gap-2 flex-wrap">
+        {% if order.status == 'pending_review' %}
+        <form method="post" action="{{ url_for('crud.order_review', order_id=order.id) }}">
+          <input type="hidden" name="action" value="approve">
+          <button class="btn btn-success">审核通过（发布）</button>
+        </form>
+        <form method="post" action="{{ url_for('crud.order_review', order_id=order.id) }}" class="d-flex gap-2">
+          <input type="hidden" name="action" value="reject">
+          <input type="text" name="reject_reason" class="form-control" placeholder="拒绝原因（可选）">
+          <button class="btn btn-outline-danger">拒绝</button>
+        </form>
+        {% elif order.status == 'published' %}
+        <form method="post" action="{{ url_for('crud.order_offline', order_id=order.id) }}" onsubmit="return confirm('确认下架？')">
+          <button class="btn btn-warning">下架</button>
+        </form>
+        {% elif order.status == 'offline' %}
+        <span class="text-muted align-self-center">已下架，可重新编辑或删除。</span>
+        {% endif %}
+        <form method="post" action="{{ url_for('crud.order_delete', order_id=order.id) }}" onsubmit="return confirm('确认删除？')">
+          <button class="btn btn-outline-danger">删除（软删除）</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">智能推荐教员（大模型匹配）</div>
+      <div class="card-body">
+        <button class="btn btn-primary mb-2" onclick="match()">生成推荐</button>
+        <pre id="match_result" class="mb-0 text-bg-dark rounded p-3" style="min-height:100px">点击按钮，调用匹配智能体</pre>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">教员接单</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('crud.order_apply', order_id=order.id) }}">
+          <select name="teacher_id" class="form-select mb-2" required>
+            <option value="">选择教员…</option>
+            {% for tid, name in teachers %}<option value="{{ tid }}">{{ name }}</option>{% endfor %}
+          </select>
+          <input name="message" class="form-control mb-2" placeholder="接单留言（可选）">
+          <button class="btn btn-success w-100">提交接单</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header fw-semibold">接单记录</div>
+      <div class="card-body">
+        {% for a in applications %}
+        <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+          <div>
+            <div class="fw-semibold">{{ users.get(a.teacher_id).nickname if users.get(a.teacher_id) else a.teacher_id }}</div>
+            <small class="text-muted">{{ a.message or '无留言' }} · {{ app_label.get(a.status, a.status) }}</small>
+          </div>
+          <form method="post" action="{{ url_for('crud.application_status', app_id=a.id) }}">
+            <select name="status" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+              {% for s in ['pending', 'accepted', 'completed', 'cancelled'] %}
+              <option value="{{ s }}" {% if a.status==s %}selected{% endif %}>{{ app_label.get(s, s) }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">暂无接单记录</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function match() {
+  const box = document.getElementById('match_result');
+  box.textContent = '推荐中…（首次推理较慢）';
+  try {
+    const resp = await fetch('/api/agent/match', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ order_id: {{ order.id }} })
+    });
+    const data = await resp.json();
+    if (!data.ok) { box.textContent = '推荐失败：' + (data.error || ''); return; }
+    box.textContent = JSON.stringify(data.recommendations, null, 2);
+  } catch (e) {
+    box.textContent = '请求失败：' + e.message;
+  }
+}
+</script>
+{% endblock %}

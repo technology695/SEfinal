@@ -1,0 +1,17 @@
+# Python 运行时
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+instance/
+*.log
+
+# 无关文件 / 过程笔记（不进入仓库）
+*.pptx
+work process.md
+
+# 本地数据 / 缓存
+*.sqlite3
+*.db
+nohup.out

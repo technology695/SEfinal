@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}智能助手 · 家教信息平台{% endblock %}
+{% block content %}
+  <h1 class="mb-1">智能助手</h1>
+  <p class="text-muted mb-3">大模型智能体：找老师 / 找学生 / 家教咨询（感知 → 决策 → 执行）</p>
+
+  <div class="card mb-3">
+    <div class="card-body p-0" id="chat" style="max-height: 62vh; overflow-y: auto; min-height: 260px;">
+      <div class="p-3 text-muted" id="empty">
+        问我点什么呢？例如：<br>
+        · 「帮我找一位女老师，教初二数学，南山区，最好有经验」<br>
+        · 「我教初中数学，想找南山区初二的学生」<br>
+        · 「第一次上门家教要注意什么？」
+      </div>
+    </div>
+    <div class="card-footer bg-white">
+      <div class="input-group">
+        <input id="input" class="form-control" placeholder="输入你的需求或问题…" onkeydown="if(event.key==='Enter')ask()">
+        <button class="btn btn-primary" onclick="ask()">发送</button>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function ask() {
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  const empty = document.getElementById('empty');
+  if (empty) empty.remove();
+
+  const chat = document.getElementById('chat');
+  addMsg(chat, text, 'text-end');
+
+  const box = document.createElement('div');
+  box.className = 'p-3 border-top';
+  box.innerHTML = '<span class="text-muted">智能体思考中…（首次推理较慢）</span>';
+  chat.appendChild(box);
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    const resp = await fetch('/api/agent/assistant', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text })
+    });
+    const data = await resp.json();
+    box.innerHTML = '';
+    renderResult(box, data);
+  } catch (e) {
+    box.innerHTML = '<span class="text-danger">请求失败：' + esc(e.message) + '</span>';
+  }
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addMsg(chat, text, align) {
+  const d = document.createElement('div');
+  d.className = 'p-3 border-top d-flex ' + align;
+  d.innerHTML = '<div class="rounded px-3 py-2 ' + (align === 'text-end' ? 'bg-primary text-white' : 'bg-light') +
+    '" style="max-width:80%; white-space:pre-wrap; text-align:left">' + esc(text) + '</div>';
+  chat.appendChild(d);
+}
+
+function renderResult(box, data) {
+  if (!data.ok) {
+    box.innerHTML = '<span class="text-danger">' + esc(data.error || '出错了') + '</span>';
+    return;
+  }
+  if (data.intent === 'chat') {
+    box.innerHTML = '<div class="rounded bg-light px-3 py-2" style="white-space:pre-wrap">' + esc(data.answer || '') + '</div>';
+    return;
+  }
+  const label = data.intent === 'match_teacher' ? '为你推荐以下老师 👩‍🏫' : '为你推荐以下需求单 📋';
+  let html = '<div class="fw-semibold mb-2">🤖 ' + label + '</div>';
+  for (const r of (data.recommendations || [])) {
+    html += (data.intent === 'match_teacher') ? teacherCard(r) : orderCard(r);
+  }
+  if (!(data.recommendations || []).length) html += '<span class="text-muted">没有找到匹配结果。</span>';
+  box.innerHTML = html;
+}
+
+function teacherCard(r) {
+  return '<div class="card mb-2"><div class="card-body py-2">' +
+    '<div class="d-flex justify-content-between"><span class="fw-bold">' + esc(r.name || '老师') + '</span>' +
+    '<span class="text-warning">匹配 ' + r.score + ' 分</span></div>' +
+    '<div class="small text-muted">' + esc(r.gender || '') + ' · ' + esc(r.school || '') + (r.major ? ' · ' + esc(r.major) : '') + '</div>' +
+    '<div class="small">' + (r.subjects || []).join('、') + ' · ' + (r.grades || []).join('、') + ' · ' + esc(r.region || '') +
+    ' · ¥' + r.rate + '/时 · ' + r.experience_years + '年 · ⭐' + r.rating + '</div>' +
+    '<div class="small text-success mt-1">💡 ' + esc(r.reason || '') + '</div>' +
+    '</div></div>';
+}
+
+function orderCard(r) {
+  return '<div class="card mb-2"><div class="card-body py-2">' +
+    '<div class="d-flex justify-content-between align-items-center"><span class="fw-bold">' + esc(r.grade || '') + ' · ' + esc(r.subject || '') + '</span>' +
+    '<span class="text-warning">匹配 ' + r.score + ' 分</span></div>' +
+    '<div class="small text-muted">' + esc(r.location || '') + ' · ' + (r.student_gender || '不限') + ' · ' + (r.hourly_rate || '面议') + '元/时</div>' +
+    '<div class="small text-success mt-1">💡 ' + esc(r.reason || '') + '</div>' +
+    '<a class="btn btn-sm btn-outline-primary mt-1" href="/orders/' + r.order_id + '">查看并接单 →</a>' +
+    '</div></div>';
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s == null ? '' : String(s);
+  return d.innerHTML;
+}
+</script>
+{% endblock %}

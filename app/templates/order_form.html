@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑需求单' if order else '发布新需求' }} · 家教信息平台{% endblock %}
+{% block content %}
+<h3 class="mb-3">{{ '编辑需求单' if order else '发布新需求' }}</h3>
+
+<div class="card mb-4">
+  <div class="card-header fw-semibold">① 用自然语言描述（大模型自动解析）</div>
+  <div class="card-body">
+    <textarea id="nl" class="form-control mb-2" rows="3"
+      placeholder="例如：帮我找一位女老师，教初二数学，南山区后海附近，孩子函数和几何比较弱，课时费120左右，人教版教材"></textarea>
+    <button type="button" id="parse_btn" class="btn btn-primary" onclick="parse()">智能解析</button>
+    <span id="parse_status" class="text-muted ms-2"></span>
+  </div>
+</div>
+
+<form method="post">
+  <div class="card">
+    <div class="card-header fw-semibold">② 结构化信息（解析后自动回填，也可手填）</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label">年级</label>
+          <select name="grade" id="grade" class="form-select">
+            {% for g in grades %}<option value="{{ g }}" {% if order and order.grade==g %}selected{% endif %}>{{ g }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">学科</label>
+          <select name="subject" id="subject" class="form-select">
+            {% for s in subjects %}<option value="{{ s }}" {% if order and order.subject==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">学生性别</label>
+          <select name="student_gender" id="student_gender" class="form-select">
+            {% for g in genders %}<option value="{{ g }}" {% if order and order.student_gender==g %}selected{% endif %}>{{ g }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">上课地点</label>
+          <input name="location" id="location" class="form-control" value="{{ order.location if order else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">时薪（元/小时）</label>
+          <input name="hourly_rate" id="hourly_rate" class="form-control" placeholder="120 或 90-130" value="{{ order.hourly_rate if order else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">教材版本</label>
+          <input name="textbook_version" id="textbook_version" class="form-control" value="{{ order.textbook_version if order else '' }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label">学生情况</label>
+          <textarea name="student_info" id="student_info" class="form-control" rows="2">{{ order.student_info if order else '' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label">教员要求</label>
+          <textarea name="teacher_requirement" id="teacher_requirement" class="form-control" rows="2">{{ order.teacher_requirement if order else '' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label">联系微信（可选）</label>
+          <input name="contact_wechat" class="form-control" value="{{ order.contact_wechat if order else '' }}">
+        </div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="btn btn-primary">{{ '保存修改' if order else '发布需求单' }}</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('crud.orders') }}">取消</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function parse() {
+  const text = document.getElementById('nl').value.trim();
+  if (!text) { alert('请先填写需求描述'); return; }
+  const btn = document.getElementById('parse_btn');
+  const status = document.getElementById('parse_status');
+  btn.disabled = true;
+  status.textContent = '解析中…（首次较慢）';
+  try {
+    const resp = await fetch('/api/agent/parse', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text })
+    });
+    const data = await resp.json();
+    if (!data.ok) { status.textContent = '解析失败：' + (data.error || ''); return; }
+    const r = data.requirement || {};
+    setVal('grade', r.grade);
+    setVal('subject', r.subject);
+    setVal('student_gender', r.student_gender);
+    setVal('location', r.location);
+    setVal('hourly_rate', r.hourly_rate);
+    setVal('textbook_version', r.textbook_version);
+    setVal('teacher_requirement', r.teacher_requirement);
+    let si = r.student_info;
+    if (si && typeof si === 'object') si = JSON.stringify(si);
+    setVal('student_info', si);
+    status.textContent = data.cache_hit ? '已解析（命中缓存）' : '已解析（首次推理）';
+  } catch (e) {
+    status.textContent = '请求失败：' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+function setVal(id, v) {
+  if (v === undefined || v === null || v === '') return;
+  const el = document.getElementById(id);
+  if (el) el.value = v;
+}
+</script>
+{% endblock %}
