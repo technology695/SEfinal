@@ -29,7 +29,7 @@ erDiagram
     }
     TEACHER_PROFILES {
         bigint id PK
-        bigint user_id FK_UK
+        bigint user_id FK, UK
         varchar real_name
         varchar gender
         varchar school

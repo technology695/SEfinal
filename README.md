@@ -124,6 +124,21 @@ set DB_NAME=tutor_platform
 - **数据库课（实验17-18，现场路演）**：`sql/schema.sql` 的数据字典、ER 图、三范式、主外键/参照完整性；现场用 phpMyAdmin 演示 `users / teacher_profiles / tutor_orders / applications / payments` 的增删改查与状态流转。
 - **软件工程课（只交报告，16 章）**：`models.py` 的面向对象类设计（对应类图）、`agent/` 的智能体设计专章（第 16 章）、UML 用例图/类图/顺序图、一键启动部署（install.bat / 启动.bat）。
 
+## 六点五、文档与导出
+
+| 目录 / 文件 | 内容 |
+|---|---|
+| `docs/数据库/` | 实验报告、需求文档、设计文档、数据字典、测试用例、**PPT 提纲（14 张）**、ER 图（`.md` + `.png`） |
+| `docs/软工/` | 16 章报告、UML 三图、团队贡献量表 |
+| `docs/说明文档-板块与作业要求对应.md` | 逐板块对应两门课的评分点 |
+| `docs/导出/` | 由 Markdown 生成的 docx / PDF / Excel（不入库） |
+
+```bash
+python scripts/build_docs.py --pdf        # 全部报告 → docx + PDF（需 Word）
+python scripts/build_contribution_xlsx.py # 团队贡献量表 Excel
+python scripts/render_er.py               # ER 图 → docs/数据库/ER图.png
+```
+
 ---
 
 ## 七、常见问题
