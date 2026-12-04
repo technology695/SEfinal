@@ -10,7 +10,7 @@ from app.agent import assistant as assistant_agent
 from app.agent import logs
 from app.agent import matcher as matcher_agent
 from app.agent import parser as parser_agent
-from app.models import TeacherProfile, TutorOrder
+from app.models import TeacherProfile, TutorOrder, User
 
 bp = Blueprint("agent", __name__, url_prefix="/api/agent")
 
@@ -55,6 +55,25 @@ def match():
 
     teachers = TeacherProfile.query.all()
     recommendations, hit = matcher_agent.recommend(requirement, teachers, top_n=3)
+
+    # 补充展示字段（姓名/学校/工号等），供前端渲染成可读卡片
+    tids = [r["teacher_id"] for r in recommendations]
+    profs = {p.user_id: p for p in TeacherProfile.query.filter(TeacherProfile.user_id.in_(tids)).all()} if tids else {}
+    users = {u.id: u for u in User.query.filter(User.id.in_(tids)).all()} if tids else {}
+    for r in recommendations:
+        p = profs.get(r["teacher_id"])
+        uu = users.get(r["teacher_id"])
+        r["real_name"] = p.real_name if p else ""
+        r["nickname"] = uu.nickname if uu else ""
+        r["gender"] = p.gender if p else ""
+        r["school"] = p.school if p else ""
+        r["major"] = p.major if p else ""
+        r["degree"] = p.degree if p else ""
+        r["employee_no"] = p.employee_no if p else ""
+        r["experience_years"] = p.experience_years if p else 0
+        r["region"] = p.region if p else ""
+        r["rating"] = float(p.rating if p else 5.0)
+        r["rating_count"] = p.rating_count if p else 0
 
     # 决策留痕：每条推荐写 match_logs，branches 记录决策路径
     for r in recommendations:

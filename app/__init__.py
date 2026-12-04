@@ -17,9 +17,15 @@ def create_app(config_class=Config):
     from app.routes.main import bp as main_bp
     from app.routes.agent import bp as agent_bp
     from app.routes.crud import bp as crud_bp
+    from app.routes.auth import bp as auth_bp
+    from app.routes.auth import inject_current_user
 
     app.register_blueprint(main_bp)
     app.register_blueprint(agent_bp)
     app.register_blueprint(crud_bp)
+    app.register_blueprint(auth_bp)
+
+    # 模板里可用 current_user / ROLE_LABEL / ROLE_BADGE
+    app.context_processor(inject_current_user)
 
     return app

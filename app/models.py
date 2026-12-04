@@ -39,6 +39,7 @@ class TeacherProfile(db.Model):
     id = db.Column(_id(), primary_key=True, autoincrement=True)
     user_id = db.Column(_id(), db.ForeignKey("users.id"), nullable=False, unique=True)
     real_name = db.Column(db.String(50), nullable=False, default="")
+    employee_no = db.Column(db.String(20), nullable=False, default="")   # 教员工号，注册时顺序分配，如 T001
     gender = db.Column(db.String(10), nullable=False, default="不限")
     school = db.Column(db.String(100), nullable=False, default="")
     degree = db.Column(db.String(50), nullable=False, default="")
@@ -50,7 +51,12 @@ class TeacherProfile(db.Model):
     experience_years = db.Column(db.Integer, nullable=False, default=0)
     free_time = db.Column(db.String(200), nullable=False, default="")
     intro = db.Column(db.Text, nullable=True)
+    resume_filename = db.Column(db.String(255), nullable=True)                    # 简历文件（服务器存储名）
+    resume_original_name = db.Column(db.String(255), nullable=True)               # 简历原始文件名
+    resume_status = db.Column(db.String(20), nullable=False, default="pending")  # 审核：pending/approved/rejected
+    resume_reason = db.Column(db.String(200), nullable=False, default="")        # 审核不通过原因
     rating = db.Column(db.Numeric(2, 1), nullable=False, default=5.0)
+    rating_count = db.Column(db.Integer, nullable=False, default=0)   # 累计评分次数
     verified = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
     updated_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now(), onupdate=db.func.now())
@@ -94,6 +100,8 @@ class Application(db.Model):
     teacher_id = db.Column(_id(), db.ForeignKey("users.id"), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="pending")
     message = db.Column(db.String(500), nullable=False, default="")
+    resume_pushed = db.Column(db.Integer, nullable=False, default=0)   # 是否已推送简历 1是 0否
+    rating = db.Column(db.Integer, nullable=True)                       # 家长对教员的评分 1~5（完成订单后），null=未评
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
     updated_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now(), onupdate=db.func.now())
 

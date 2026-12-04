@@ -5,18 +5,12 @@
   <p class="text-muted mb-3">大模型智能体：找老师 / 找学生 / 家教咨询（感知 → 决策 → 执行）</p>
 
   <div class="card mb-3">
-    <div class="card-body p-0" id="chat" style="max-height: 62vh; overflow-y: auto; min-height: 260px;">
-      <div class="p-3 text-muted" id="empty">
-        问我点什么呢？例如：<br>
-        · 「帮我找一位女老师，教初二数学，南山区，最好有经验」<br>
-        · 「我教初中数学，想找南山区初二的学生」<br>
-        · 「第一次上门家教要注意什么？」
-      </div>
-    </div>
+    <div class="card-body p-0" id="chat" style="max-height: 62vh; overflow-y: auto; min-height: 260px;"></div>
     <div class="card-footer bg-white">
       <div class="input-group">
         <input id="input" class="form-control" placeholder="输入你的需求或问题…" onkeydown="if(event.key==='Enter')ask()">
         <button class="btn btn-primary" onclick="ask()">发送</button>
+        <button class="btn btn-outline-secondary" onclick="clearChat()">清空</button>
       </div>
     </div>
   </div>
@@ -24,33 +18,68 @@
 
 {% block scripts %}
 <script>
+const LS_KEY = 'tutor_assistant_chat_' + {{ current_user.id if current_user else 0 }};
+const IS_TEACHER = {{ 'true' if (current_user and current_user.role == 'teacher') else 'false' }};
+let history = [];
+
+function load() {
+  try { history = JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { history = []; }
+  if (!Array.isArray(history)) history = [];
+}
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(history)); } catch (e) {}
+}
+
 async function ask() {
   const input = document.getElementById('input');
   const text = input.value.trim();
   if (!text) return;
   input.value = '';
-  const empty = document.getElementById('empty');
-  if (empty) empty.remove();
-
-  const chat = document.getElementById('chat');
-  addMsg(chat, text, 'text-end');
-
-  const box = document.createElement('div');
-  box.className = 'p-3 border-top';
-  box.innerHTML = '<span class="text-muted">智能体思考中…（首次推理较慢）</span>';
-  chat.appendChild(box);
-  chat.scrollTop = chat.scrollHeight;
-
+  history.push({ role: 'user', text });
+  const pending = { role: 'bot', pending: true };
+  history.push(pending);
+  save();
+  renderAll();
   try {
     const resp = await fetch('/api/agent/assistant', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ text })
     });
     const data = await resp.json();
-    box.innerHTML = '';
-    renderResult(box, data);
+    pending.pending = false;
+    pending.data = data;
   } catch (e) {
-    box.innerHTML = '<span class="text-danger">请求失败：' + esc(e.message) + '</span>';
+    pending.pending = false;
+    pending.data = { ok: false, error: '请求失败：' + e.message };
+  }
+  save();
+  renderAll();
+}
+
+function clearChat() {
+  if (!confirm('清空本次对话记录？')) return;
+  history = [];
+  save();
+  renderAll();
+}
+
+function renderAll() {
+  const chat = document.getElementById('chat');
+  chat.innerHTML = '';
+  if (!history.length) {
+    chat.innerHTML = '<div class="p-3 text-muted">问我点什么呢？例如：<br>· 「帮我找一位女老师，教初二数学，南山区，最好有经验」<br>· 「我教初中数学，想找南山区初二的学生」<br>· 「第一次上门家教要注意什么？」</div>';
+    return;
+  }
+  for (const m of history) {
+    if (m.role === 'user') {
+      addMsg(chat, m.text, 'text-end');
+    } else {
+      const box = document.createElement('div');
+      box.className = 'p-3 border-top';
+      if (m.pending) box.innerHTML = '<span class="text-muted">智能体思考中…（首次推理较慢）</span>';
+      else renderResult(box, m.data || { ok: false, error: '（无内容）' });
+      chat.appendChild(box);
+    }
   }
   chat.scrollTop = chat.scrollHeight;
 }
@@ -87,19 +116,58 @@ function teacherCard(r) {
     '<span class="text-warning">匹配 ' + r.score + ' 分</span></div>' +
     '<div class="small text-muted">' + esc(r.gender || '') + ' · ' + esc(r.school || '') + (r.major ? ' · ' + esc(r.major) : '') + '</div>' +
     '<div class="small">' + (r.subjects || []).join('、') + ' · ' + (r.grades || []).join('、') + ' · ' + esc(r.region || '') +
-    ' · ¥' + r.rate + '/时 · ' + r.experience_years + '年 · ⭐' + r.rating + '</div>' +
+    ' · ¥' + r.rate + '/时 · ' + r.experience_years + '年 · ' + (r.rating_count ? '⭐' + r.rating : '暂无评分') + '</div>' +
     '<div class="small text-success mt-1">💡 ' + esc(r.reason || '') + '</div>' +
+    '<button class="btn btn-sm btn-outline-success mt-1" onclick="showEmployeeNo(this, \'' + esc(r.employee_no || '') + '\')">获取教员工号</button>' +
     '</div></div>';
 }
 
 function orderCard(r) {
+  const action = IS_TEACHER
+    ? '<button class="btn btn-sm btn-success mt-1" onclick="applyOrder(' + r.order_id + ', this)">发送接单请求</button>'
+    : '<a class="btn btn-sm btn-outline-primary mt-1" href="/orders/' + r.order_id + '">查看详情 →</a>';
   return '<div class="card mb-2"><div class="card-body py-2">' +
     '<div class="d-flex justify-content-between align-items-center"><span class="fw-bold">' + esc(r.grade || '') + ' · ' + esc(r.subject || '') + '</span>' +
     '<span class="text-warning">匹配 ' + r.score + ' 分</span></div>' +
     '<div class="small text-muted">' + esc(r.location || '') + ' · ' + (r.student_gender || '不限') + ' · ' + (r.hourly_rate || '面议') + '元/时</div>' +
     '<div class="small text-success mt-1">💡 ' + esc(r.reason || '') + '</div>' +
-    '<a class="btn btn-sm btn-outline-primary mt-1" href="/orders/' + r.order_id + '">查看并接单 →</a>' +
+    action +
     '</div></div>';
+}
+
+async function applyOrder(orderId, btn) {
+  btn.disabled = true;
+  btn.textContent = '发送中…';
+  try {
+    const resp = await fetch('/orders/' + orderId + '/apply', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+      body: JSON.stringify({ message: '' })
+    });
+    let data = {};
+    try { data = await resp.json(); } catch (e) {}
+    if (data.ok) {
+      const s = document.createElement('span');
+      s.className = 'text-success fw-semibold mt-1 d-inline-block';
+      s.textContent = '✅ 已发送接单请求，等待家长确认';
+      btn.replaceWith(s);
+    } else {
+      btn.disabled = false;
+      btn.textContent = '发送接单请求';
+      alert(data.error || '接单失败');
+    }
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = '发送接单请求';
+    alert('请求失败：' + e.message);
+  }
+}
+
+function showEmployeeNo(btn, no) {
+  const s = document.createElement('span');
+  s.className = 'text-success fw-semibold ms-2';
+  s.textContent = '工号：' + (no ? no : '暂未分配');
+  btn.replaceWith(s);
 }
 
 function esc(s) {
@@ -107,5 +175,8 @@ function esc(s) {
   d.textContent = s == null ? '' : String(s);
   return d.innerHTML;
 }
+
+load();
+renderAll();
 </script>
 {% endblock %}

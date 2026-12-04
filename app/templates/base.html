@@ -10,16 +10,41 @@
   <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
     <div class="container">
       <a class="navbar-brand fw-bold" href="{{ url_for('main.index') }}">家教信息平台</a>
-      <div class="navbar-nav flex-row gap-3">
-        <a class="nav-link" href="{{ url_for('main.index') }}">首页</a>
-        <a class="nav-link" href="{{ url_for('crud.orders') }}">需求单管理</a>
-        <a class="nav-link" href="{{ url_for('crud.order_new') }}">发布新需求</a>
-        <a class="nav-link" href="{{ url_for('main.teachers') }}">教员列表</a>
-        <a class="nav-link fw-semibold" href="{{ url_for('main.assistant_page') }}">智能助手</a>
-        <a class="nav-link" href="{{ url_for('main.demo') }}">智能解析 Demo</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <div class="navbar-nav me-auto gap-1">
+          <a class="nav-link" href="{{ url_for('main.index') }}">首页</a>
+          <a class="nav-link" href="{{ url_for('crud.orders') }}">需求单</a>
+          {% if current_user and current_user.role in ('parent', 'admin') %}
+          <a class="nav-link" href="{{ url_for('crud.order_new') }}">发布新需求</a>
+          {% endif %}
+          <a class="nav-link" href="{{ url_for('main.teachers') }}">教员列表</a>
+          <a class="nav-link fw-semibold" href="{{ url_for('main.assistant_page') }}">智能助手</a>
+          <a class="nav-link" href="{{ url_for('main.demo') }}">智能解析 Demo</a>
+        </div>
+        <div class="navbar-nav">
+          {% if current_user %}
+          <a class="nav-link" href="{{ url_for('main.profile') }}">用户中心</a>
+          <a class="nav-link text-white-50 align-self-center" href="{{ url_for('main.profile') }}">
+            {{ current_user.nickname or current_user.username }}
+            <span class="badge text-bg-{{ ROLE_BADGE.get(current_user.role, 'secondary') }}">{{ ROLE_LABEL.get(current_user.role, current_user.role) }}</span>
+          </a>
+          <a class="nav-link" href="{{ url_for('auth.logout') }}">退出</a>
+          {% else %}
+          <a class="nav-link" href="{{ url_for('auth.register') }}">注册</a>
+          <a class="nav-link" href="{{ url_for('auth.login') }}">登录</a>
+          {% endif %}
+        </div>
       </div>
     </div>
   </nav>
+
+  <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill shadow-sm"
+          style="position:fixed; top:72px; right:16px; z-index:1050;"
+          onclick="window.history.length > 1 ? history.back() : (location.href = '{{ url_for('main.index') }}')"
+          title="返回上一页">← 返回上一页</button>
 
   <div class="container pb-5" style="max-width: 1100px;">
     {% with messages = get_flashed_messages(with_categories=true) %}

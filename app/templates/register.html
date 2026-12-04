@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}注册 · 家教信息平台{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5 col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">注册账号</div>
+      <div class="card-body">
+        <form method="post">
+          <div class="mb-3">
+            <label class="form-label">用户名</label>
+            <input name="username" class="form-control" required placeholder="登录用（字母数字）">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">密码</label>
+            <input type="password" name="password" class="form-control" required placeholder="密码">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">昵称</label>
+            <input name="nickname" class="form-control" required placeholder="显示名，如 李老师 / 张女士">
+          </div>
+          <div class="mb-3">
+            <label class="form-label d-block">身份</label>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="role" id="role_parent" value="parent" checked>
+              <label class="form-check-label" for="role_parent">家长</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="role" id="role_teacher" value="teacher">
+              <label class="form-check-label" for="role_teacher">教员</label>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">微信（可选）</label>
+            <input name="wechat" class="form-control" placeholder="便于对方联系">
+          </div>
+          <button class="btn btn-primary w-100">注册</button>
+        </form>
+      </div>
+      <div class="card-footer small text-muted text-center">
+        已有账号？<a href="{{ url_for('auth.login') }}" class="text-decoration-none">去登录</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

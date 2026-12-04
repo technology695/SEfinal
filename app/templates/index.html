@@ -23,6 +23,18 @@
 {% endblock %}
 {% block scripts %}
   <script>
+    const LS_KEY = 'tutor_parse_demo';
+    function loadDemo() {
+      try {
+        const s = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+        if (s.input) document.getElementById('input').value = s.input;
+        if (s.result) document.getElementById('result').textContent = s.result;
+      } catch (e) {}
+    }
+    function saveDemo(input, result) {
+      try { localStorage.setItem(LS_KEY, JSON.stringify({ input, result })); } catch (e) {}
+    }
+
     async function parse() {
       const text = document.getElementById('input').value.trim();
       if (!text) { alert('请先填写需求描述'); return; }
@@ -32,6 +44,7 @@
       btn.disabled = true;
       status.textContent = '正在调用大模型…（首次较慢）';
       result.textContent = '解析中…';
+      saveDemo(text, result.textContent);
       try {
         const resp = await fetch('/api/agent/parse', {
           method: 'POST',
@@ -48,7 +61,9 @@
         status.textContent = '';
       } finally {
         btn.disabled = false;
+        saveDemo(document.getElementById('input').value, result.textContent);
       }
     }
+    loadDemo();
   </script>
 {% endblock %}

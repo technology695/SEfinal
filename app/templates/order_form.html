@@ -3,6 +3,12 @@
 {% block content %}
 <h3 class="mb-3">{{ '编辑需求单' if order else '发布新需求' }}</h3>
 
+{% if not order %}
+<div class="alert alert-info py-2">
+  📌 发布提示：需求单提交后需平台管理员审核，<strong>审核通过后</strong>才会在首页「最新需求单」展示，请耐心等待。
+</div>
+{% endif %}
+
 <div class="card mb-4">
   <div class="card-header fw-semibold">① 用自然语言描述（大模型自动解析）</div>
   <div class="card-body">
@@ -37,20 +43,20 @@
           </select>
         </div>
         <div class="col-md-6">
-          <label class="form-label">上课地点</label>
-          <input name="location" id="location" class="form-control" value="{{ order.location if order else '' }}">
+          <label class="form-label">上课地点 <span class="text-danger">*</span></label>
+          <input name="location" id="location" class="form-control" value="{{ order.location if order else '' }}" required>
         </div>
         <div class="col-md-3">
-          <label class="form-label">时薪（元/小时）</label>
-          <input name="hourly_rate" id="hourly_rate" class="form-control" placeholder="120 或 90-130" value="{{ order.hourly_rate if order else '' }}">
+          <label class="form-label">时薪（元/小时） <span class="text-danger">*</span></label>
+          <input name="hourly_rate" id="hourly_rate" class="form-control" placeholder="120 或 90-130" value="{{ order.hourly_rate if order else '' }}" required>
         </div>
         <div class="col-md-3">
           <label class="form-label">教材版本</label>
           <input name="textbook_version" id="textbook_version" class="form-control" value="{{ order.textbook_version if order else '' }}">
         </div>
         <div class="col-12">
-          <label class="form-label">学生情况</label>
-          <textarea name="student_info" id="student_info" class="form-control" rows="2">{{ order.student_info if order else '' }}</textarea>
+          <label class="form-label">学生情况 <span class="text-danger">*</span></label>
+          <textarea name="student_info" id="student_info" class="form-control" rows="2" required>{{ order.student_info if order else '' }}</textarea>
         </div>
         <div class="col-12">
           <label class="form-label">教员要求</label>

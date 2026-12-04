@@ -126,6 +126,8 @@ class AssistantAgent:
                 "rate": float(t.expected_rate or 0),
                 "experience_years": t.experience_years or 0,
                 "rating": float(t.rating or 5.0),
+                "rating_count": t.rating_count or 0,
+                "employee_no": t.employee_no or "",
             })
         return card
 

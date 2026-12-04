@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}用户中心 · 家教信息平台{% endblock %}
+{% block content %}
+{% set u = current_user %}
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0">用户中心</h1>
+    <span class="badge text-bg-{{ ROLE_BADGE.get(u.role, 'secondary') }} fs-6">{{ ROLE_LABEL.get(u.role, u.role) }}</span>
+  </div>
+
+  <div class="row">
+    <div class="col-md-4">
+      <div class="card mb-4">
+        <div class="card-header fw-semibold">我的账号</div>
+        <div class="card-body">
+          <table class="table table-sm mb-0">
+            <tr><th class="text-muted fw-normal" style="width:80px;">用户名</th><td>{{ u.username }}</td></tr>
+            <tr><th class="text-muted fw-normal">昵称</th><td>{{ u.nickname or '—' }}</td></tr>
+            <tr><th class="text-muted fw-normal">微信</th><td>{{ u.wechat or '未填写' }}</td></tr>
+            <tr><th class="text-muted fw-normal">手机号</th><td>{{ u.phone or '未填写' }}</td></tr>
+            {% if u.role == 'teacher' and u.profile %}
+            <tr><th class="text-muted fw-normal">姓名</th><td>{{ u.profile.real_name or '—' }}</td></tr>
+            <tr><th class="text-muted fw-normal">性别</th><td>{{ u.profile.gender or '不限' }}</td></tr>
+            <tr><th class="text-muted fw-normal">工号</th><td>{{ u.profile.employee_no or '—' }}</td></tr>
+            {% endif %}
+          </table>
+          <div class="d-grid gap-2 mt-3">
+            <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editProfileModal">编辑资料</button>
+            <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#changePasswordModal">修改密码</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-8">
+      {% if u.role == 'parent' %}
+      <div class="card">
+        <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+          <span>我发布的需求单</span>
+          <a href="{{ url_for('crud.order_new') }}" class="small text-decoration-none">＋ 发布新需求</a>
+        </div>
+        <div class="card-body p-0">
+          {% if my_orders %}
+          <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>单号</th><th>年级</th><th>学科</th><th>状态</th><th></th></tr></thead>
+            <tbody>
+            {% for o in my_orders %}
+              <tr>
+                <td class="text-muted">{{ o.full_no or o.order_no }}</td>
+                <td>{{ o.grade }}</td>
+                <td>{{ o.subject }}</td>
+                <td><span class="badge text-bg-{{ status_badge.get(o.status, 'secondary') }}">{{ status_label.get(o.status, o.status) }}</span></td>
+                <td class="text-end"><a href="{{ url_for('crud.order_detail', order_id=o.id) }}" class="btn btn-sm btn-outline-primary">详情</a></td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <div class="p-4 text-muted text-center">还没有发布过需求单。</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% elif u.role == 'teacher' %}
+      <div class="card mb-4">
+        <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+          <span>我的简历</span>
+          <span class="badge text-bg-{{ resume_badge.get(u.profile.resume_status, 'secondary') }}">{{ resume_label.get(u.profile.resume_status, '待审核') }}</span>
+        </div>
+        <div class="card-body">
+          {% if u.profile.resume_filename %}
+          <div class="mb-2">
+            已上传：
+            <a href="{{ url_for('main.resume_view', profile_id=u.profile.id) }}" target="_blank">{{ u.profile.resume_original_name or '查看简历' }}</a>
+          </div>
+          {% endif %}
+          {% if u.profile.resume_status == 'rejected' and u.profile.resume_reason %}
+          <div class="small text-danger mb-2">未通过原因：{{ u.profile.resume_reason }}</div>
+          {% endif %}
+          <form method="post" action="{{ url_for('main.profile_resume') }}" enctype="multipart/form-data">
+            <input type="file" name="resume_file" class="form-control mb-2" accept=".pdf,.doc,.docx" required>
+            <div class="small text-muted mb-2">支持 PDF / Word（.pdf / .doc / .docx）；仅本人与管理员可查看，上传后需管理员审核。</div>
+            <button class="btn btn-primary">上传 / 更新简历</button>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header fw-semibold">我的接单记录</div>
+        <div class="card-body p-0">
+          {% if my_applications %}
+          <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>需求单号</th><th>年级</th><th>学科</th><th>接单状态</th><th></th></tr></thead>
+            <tbody>
+            {% for a in my_applications %}
+              {% set o = orders_map.get(a.tutor_order_id) %}
+              <tr>
+                <td class="text-muted">{{ o.full_no if o else a.tutor_order_id }}</td>
+                <td>{{ o.grade if o else '—' }}</td>
+                <td>{{ o.subject if o else '—' }}</td>
+                <td><span class="badge text-bg-{{ app_badge.get(a.status, 'secondary') }}">{{ app_label.get(a.status, a.status) }}</span></td>
+                <td class="text-end"><a href="{{ url_for('crud.order_detail', order_id=a.tutor_order_id) }}" class="btn btn-sm btn-outline-primary">详情</a></td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <div class="p-4 text-muted text-center">还没有接单记录，去「需求单」页看看可接的单吧。</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% else %}
+      <div class="card">
+        <div class="card-header fw-semibold">管理员</div>
+        <div class="card-body text-muted">
+          管理员账号用于审核需求单、管理平台数据。请到「需求单管理」页对待审核需求单进行审核。
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 编辑资料 -->
+  <div class="modal fade" id="editProfileModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form method="post" action="{{ url_for('main.profile_edit') }}">
+          <div class="modal-header">
+            <h5 class="modal-title">编辑资料</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label">用户名</label>
+              <input name="username" class="form-control" value="{{ u.username }}" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">昵称</label>
+              <input name="nickname" class="form-control" value="{{ u.nickname or '' }}" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">微信</label>
+              <input name="wechat" class="form-control" value="{{ u.wechat or '' }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">手机号</label>
+              <input name="phone" class="form-control" value="{{ u.phone or '' }}">
+            </div>
+            {% if u.role == 'teacher' and u.profile %}
+            <div class="mb-3">
+              <label class="form-label">真实姓名</label>
+              <input name="real_name" class="form-control" value="{{ u.profile.real_name or '' }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label d-block">性别</label>
+              {% for gv in ['男', '女', '不限'] %}
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="gender" id="gender_{{ loop.index }}" value="{{ gv }}" {% if u.profile.gender == gv %}checked{% endif %}>
+                <label class="form-check-label" for="gender_{{ loop.index }}">{{ gv }}</label>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+            <button type="submit" class="btn btn-primary">保存</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改密码 -->
+  <div class="modal fade" id="changePasswordModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form method="post" action="{{ url_for('main.profile_password') }}">
+          <div class="modal-header">
+            <h5 class="modal-title">修改密码</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label">原始密码</label>
+              <input type="password" name="old_password" class="form-control" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">新密码（至少 6 位）</label>
+              <input type="password" name="new_password" class="form-control" required minlength="6">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">确认新密码</label>
+              <input type="password" name="confirm_password" class="form-control" required minlength="6">
+            </div>
+            <div class="small text-muted">安全提示：避免使用纯数字或纯字母等单一字符类型的密码，建议字母 + 数字组合。</div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+            <button type="submit" class="btn btn-primary">修改密码</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

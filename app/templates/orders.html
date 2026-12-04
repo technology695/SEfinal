@@ -3,7 +3,11 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3 class="mb-0">家教需求单（增删改查演示）</h3>
+  {% if current_user and current_user.role in ('parent', 'admin') %}
   <a class="btn btn-primary" href="{{ url_for('crud.order_new') }}">+ 发布新需求</a>
+  {% elif not current_user %}
+  <a class="btn btn-primary" href="{{ url_for('auth.login') }}">+ 发布新需求</a>
+  {% endif %}
 </div>
 
 <div class="card">
@@ -25,14 +29,22 @@
           <td><span class="badge bg-{{ badge(o.status) }}">{{ label(o.status) }}</span></td>
           <td>{{ users.get(o.publisher_id).nickname if users.get(o.publisher_id) else o.publisher_id }}</td>
           <td class="text-nowrap">
+            {% if current_user and current_user.role == 'teacher' and o.status == 'published' %}
+            <a class="btn btn-sm btn-success" href="{{ url_for('crud.order_detail', order_id=o.id) }}">接单</a>
+            {% else %}
             <a class="btn btn-sm btn-outline-primary" href="{{ url_for('crud.order_detail', order_id=o.id) }}">详情</a>
+            {% endif %}
+            {% if current_user and o.publisher_id == current_user.id %}
             <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('crud.order_edit', order_id=o.id) }}">编辑</a>
+            {% endif %}
+            {% if current_user and (current_user.role == 'admin' or o.publisher_id == current_user.id) %}
             <form class="d-inline" method="post" action="{{ url_for('crud.order_offline', order_id=o.id) }}" onsubmit="return confirm('确认下架？')">
               <button class="btn btn-sm btn-outline-warning">下架</button>
             </form>
             <form class="d-inline" method="post" action="{{ url_for('crud.order_delete', order_id=o.id) }}" onsubmit="return confirm('确认删除？')">
               <button class="btn btn-sm btn-outline-danger">删除</button>
             </form>
+            {% endif %}
           </td>
         </tr>
         {% else %}

@@ -97,6 +97,7 @@ class MatcherAgent:
             "expected_rate": float(t.expected_rate or 0),
             "experience_years": t.experience_years or 0,
             "rating": float(t.rating or 5.0),
+            "rating_count": t.rating_count or 0,
             "intro": (t.intro or "")[:200],
         }
 

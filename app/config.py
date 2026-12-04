@@ -26,3 +26,8 @@ class Config:
     # ---- 本地大模型（Ollama，OpenAI 兼容接口）----
     OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
     LLM_MODEL = os.environ.get("LLM_MODEL", "qwen2.5:1.5b")
+
+    # ---- 简历文件上传（PDF / Word）----
+    UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
+    RESUME_UPLOAD_DIR = os.path.join(UPLOAD_FOLDER, "resumes")
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 单文件上限 16MB

@@ -1,9 +1,49 @@
 {% extends "base.html" %}
 {% block title %}教员列表 · 家教信息平台{% endblock %}
 {% block content %}
+{% set is_admin = current_user and current_user.role == 'admin' %}
   <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="mb-0">平台教员</h1>
     <span class="text-muted">共 {{ teachers|length }} 名</span>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <form method="get" action="{{ url_for('main.teachers') }}" class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small text-muted mb-1">授课年级</label>
+          <select name="grade" class="form-select">
+            <option value="">全部年级</option>
+            {% for g in grades %}<option value="{{ g }}" {% if selected_grade == g %}selected{% endif %}>{{ g }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small text-muted mb-1">擅长学科</label>
+          <select name="subject" class="form-select">
+            <option value="">全部学科</option>
+            {% for s in subjects %}<option value="{{ s }}" {% if selected_subject == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small text-muted mb-1">性别</label>
+          <select name="gender" class="form-select">
+            <option value="">全部</option>
+            {% for g in genders %}<option value="{{ g }}" {% if selected_gender == g %}selected{% endif %}>{{ g }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small text-muted mb-1">区域</label>
+          <select name="region" class="form-select">
+            <option value="">全部区域</option>
+            {% for r in regions %}<option value="{{ r }}" {% if selected_region == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+          <button class="btn btn-primary" type="submit">筛选</button>
+          <a class="btn btn-outline-secondary" href="{{ url_for('main.teachers') }}">重置</a>
+        </div>
+      </form>
+    </div>
   </div>
 
   <div class="row">
@@ -13,10 +53,11 @@
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-start mb-2">
             <div>
-              <span class="fw-bold fs-5">{{ p.real_name or u.nickname }}</span>
+              <span class="fw-bold fs-5">{% if is_admin or (current_user and current_user.id == u.id) %}{{ p.real_name or u.nickname }}{% else %}{{ ((p.real_name or u.nickname) or '')[:1] }}**{% endif %}</span>
               <span class="badge text-bg-light border ms-1">{{ p.gender or '不限' }}</span>
+              <span class="badge text-bg-secondary ms-1">工号 {{ p.employee_no or ('T%03d'|format(p.id)) }}</span>
             </div>
-            <span class="text-warning">⭐ {{ p.rating }}</span>
+            <span class="text-warning">{% if p.rating_count %}⭐ {{ p.rating }}{% else %}<span class="text-muted">暂无评分</span>{% endif %}</span>
           </div>
           <p class="text-muted small mb-2">
             {{ p.school or '' }}{% if p.major %} · {{ p.major }}{% endif %}{% if p.degree %} · {{ p.degree }}{% endif %}
@@ -30,9 +71,48 @@
             <tr><th class="text-muted fw-normal">空闲时间</th><td>{{ p.free_time or '—' }}</td></tr>
           </table>
           {% if p.intro %}<div class="mt-2 text-secondary small">{{ p.intro }}</div>{% endif %}
+          {% if is_admin %}
+          <div class="mt-2 text-end">
+            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#wechatModal"
+                    data-name="{{ p.real_name or u.nickname }}" data-wechat="{{ u.wechat or '未填写' }}">联系教员</button>
+          </div>
+          {% endif %}
         </div>
       </div>
     </div>
+    {% else %}
+    <div class="col-12"><div class="p-4 text-muted text-center">没有符合条件的教员，换个筛选条件试试。</div></div>
     {% endfor %}
   </div>
+
+  {% if is_admin %}
+  <div class="modal fade" id="wechatModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">联系教员</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-1">教员：<span class="fw-semibold" id="wechatModalName"></span></div>
+          <div>微信：<span class="fw-semibold" id="wechatModalWechat"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const modal = document.getElementById('wechatModal');
+  if (!modal) return;
+  modal.addEventListener('show.bs.modal', function (e) {
+    const btn = e.relatedTarget;
+    document.getElementById('wechatModalName').textContent = btn.getAttribute('data-name');
+    document.getElementById('wechatModalWechat').textContent = btn.getAttribute('data-wechat');
+  });
+})();
+</script>
 {% endblock %}

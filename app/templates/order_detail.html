@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% block title %}需求单详情 · 家教信息平台{% endblock %}
 {% block content %}
+{% set can_manage = current_user and (current_user.role == 'admin' or order.publisher_id == current_user.id) %}
+{% set can_edit = current_user and order.publisher_id == current_user.id %}
+{% set is_teacher = current_user and current_user.role == 'teacher' %}
+{% set is_admin = current_user and current_user.role == 'admin' %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3 class="mb-0">需求单详情</h3>
   <div>
     <a class="btn btn-outline-secondary" href="{{ url_for('crud.orders') }}">返回列表</a>
+    {% if can_edit %}
     <a class="btn btn-outline-primary" href="{{ url_for('crud.order_edit', order_id=order.id) }}">编辑</a>
+    {% endif %}
   </div>
 </div>
 
@@ -27,8 +33,16 @@
             <tr><th>教材版本</th><td>{{ order.textbook_version or '—' }}</td></tr>
             <tr><th>学生情况</th><td>{{ order.student_info or '—' }}</td></tr>
             <tr><th>教员要求</th><td>{{ order.teacher_requirement or '—' }}</td></tr>
-            <tr><th>联系微信</th><td>{{ order.contact_wechat or '—' }}</td></tr>
-            <tr><th>发布人</th><td>{{ users.get(order.publisher_id).nickname if users.get(order.publisher_id) else order.publisher_id }}</td></tr>
+            {% if is_admin or (current_user and order.publisher_id == current_user.id) %}<tr><th>联系微信</th><td>{{ order.contact_wechat or '—' }}</td></tr>{% endif %}
+            <tr><th>发布人</th>
+              <td>
+                {{ users.get(order.publisher_id).nickname if users.get(order.publisher_id) else order.publisher_id }}
+                {% if is_admin %}
+                {% set pub = users.get(order.publisher_id) %}
+                <button class="btn btn-sm btn-outline-success ms-2" data-wechat="{{ pub.wechat if pub else '' }}" onclick="showPublisherWechat(this)">获取微信</button>
+                {% endif %}
+              </td>
+            </tr>
             <tr><th>创建时间</th><td>{{ order.created_at }}</td></tr>
             {% if order.reject_reason %}<tr><th>拒绝原因</th><td class="text-danger">{{ order.reject_reason }}</td></tr>{% endif %}
           </tbody>
@@ -36,73 +50,165 @@
       </div>
     </div>
 
+    {% if can_manage %}
     <div class="card">
       <div class="card-header fw-semibold">审核 / 状态流转</div>
-      <div class="card-body d-flex gap-2 flex-wrap">
+      <div class="card-body d-flex gap-2 flex-wrap align-items-center">
         {% if order.status == 'pending_review' %}
-        <form method="post" action="{{ url_for('crud.order_review', order_id=order.id) }}">
-          <input type="hidden" name="action" value="approve">
-          <button class="btn btn-success">审核通过（发布）</button>
-        </form>
-        <form method="post" action="{{ url_for('crud.order_review', order_id=order.id) }}" class="d-flex gap-2">
-          <input type="hidden" name="action" value="reject">
-          <input type="text" name="reject_reason" class="form-control" placeholder="拒绝原因（可选）">
-          <button class="btn btn-outline-danger">拒绝</button>
-        </form>
+          {% if current_user.role == 'admin' %}
+          <form method="post" action="{{ url_for('crud.order_review', order_id=order.id) }}">
+            <input type="hidden" name="action" value="approve">
+            <button class="btn btn-success">审核通过</button>
+          </form>
+          <form method="post" action="{{ url_for('crud.order_review', order_id=order.id) }}" class="d-flex gap-2 align-items-center">
+            <input type="hidden" name="action" value="reject">
+            <input type="text" name="reject_reason" class="form-control form-control-sm" placeholder="拒绝原因（可选）" style="width:150px">
+            <button class="btn btn-outline-danger">拒绝</button>
+          </form>
+          {% else %}
+          <span class="text-muted">等待管理员审核中…</span>
+          {% endif %}
         {% elif order.status == 'published' %}
-        <form method="post" action="{{ url_for('crud.order_offline', order_id=order.id) }}" onsubmit="return confirm('确认下架？')">
-          <button class="btn btn-warning">下架</button>
-        </form>
+          <form method="post" action="{{ url_for('crud.order_offline', order_id=order.id) }}" onsubmit="return confirm('确认下架？')">
+            <button class="btn btn-warning">下架</button>
+          </form>
         {% elif order.status == 'offline' %}
-        <span class="text-muted align-self-center">已下架，可重新编辑或删除。</span>
+          <span class="text-muted">已下架，可重新编辑或删除。</span>
         {% endif %}
         <form method="post" action="{{ url_for('crud.order_delete', order_id=order.id) }}" onsubmit="return confirm('确认删除？')">
-          <button class="btn btn-outline-danger">删除（软删除）</button>
+          <button class="btn btn-outline-danger">软删除</button>
         </form>
       </div>
     </div>
+    {% endif %}
   </div>
 
   <div class="col-lg-5">
+    {% if can_manage %}
     <div class="card mb-3">
       <div class="card-header fw-semibold">智能推荐教员（大模型匹配）</div>
       <div class="card-body">
-        <button class="btn btn-primary mb-2" onclick="match()">生成推荐</button>
-        <pre id="match_result" class="mb-0 text-bg-dark rounded p-3" style="min-height:100px">点击按钮，调用匹配智能体</pre>
+        <button class="btn btn-primary" onclick="match()">生成推荐</button>
+        <div id="match_result" class="mt-3 text-muted">点击按钮，调用匹配智能体</div>
       </div>
     </div>
+    {% endif %}
 
+    {% if is_teacher and order.status == 'published' %}
     <div class="card mb-3">
       <div class="card-header fw-semibold">教员接单</div>
       <div class="card-body">
+        {% if already_applied %}
+        <div class="text-success fw-semibold">你已接单，等待家长确认。</div>
+        {% else %}
         <form method="post" action="{{ url_for('crud.order_apply', order_id=order.id) }}">
-          <select name="teacher_id" class="form-select mb-2" required>
-            <option value="">选择教员…</option>
-            {% for tid, name in teachers %}<option value="{{ tid }}">{{ name }}</option>{% endfor %}
-          </select>
-          <input name="message" class="form-control mb-2" placeholder="接单留言（可选）">
-          <button class="btn btn-success w-100">提交接单</button>
+          <input name="message" class="form-control mb-2" placeholder="接单留言（可选）：介绍自己 / 可授课时间">
+          <button class="btn btn-success w-100">我要接单</button>
         </form>
+        <div class="small text-warning mt-2 lh-sm">
+          ⚠️ 接单安全提示：接单后请先与家长核实需求；谨慎添加陌生人微信，请通过平台客服核实对方身份。首次上门建议结伴或告知家人行程，遇到可疑要求请立即联系平台客服。
+        </div>
+        <div class="small text-muted mt-1">
+          客服微信：<span class="fw-semibold">xykf19102493652</span>（小鱼客服）
+        </div>
+        {% endif %}
       </div>
     </div>
+    {% endif %}
 
     <div class="card">
       <div class="card-header fw-semibold">接单记录</div>
       <div class="card-body">
         {% for a in applications %}
+        {% set tp = profiles.get(a.teacher_id) %}
         <div class="d-flex justify-content-between align-items-center border-bottom py-2">
           <div>
-            <div class="fw-semibold">{{ users.get(a.teacher_id).nickname if users.get(a.teacher_id) else a.teacher_id }}</div>
+            <div class="fw-semibold">
+              {{ users.get(a.teacher_id).nickname if users.get(a.teacher_id) else a.teacher_id }}
+              {% if a.resume_pushed %}<span class="badge text-bg-info ms-1">已推送简历</span>{% endif %}
+            </div>
             <small class="text-muted">{{ a.message or '无留言' }} · {{ app_label.get(a.status, a.status) }}</small>
           </div>
-          <form method="post" action="{{ url_for('crud.application_status', app_id=a.id) }}">
-            <select name="status" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
-              {% for s in ['pending', 'accepted', 'completed', 'cancelled'] %}
-              <option value="{{ s }}" {% if a.status==s %}selected{% endif %}>{{ app_label.get(s, s) }}</option>
-              {% endfor %}
-            </select>
-          </form>
+          <div class="d-flex gap-2 align-items-center">
+            {% if can_manage %}
+            <form method="post" action="{{ url_for('crud.application_status', app_id=a.id) }}">
+              <select name="status" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+                {% for s in ['pending', 'accepted', 'completed', 'cancelled'] %}
+                <option value="{{ s }}" {% if a.status==s %}selected{% endif %}>{{ app_label.get(s, s) }}</option>
+                {% endfor %}
+              </select>
+            </form>
+            {% else %}
+            <span class="badge text-bg-secondary">{{ app_label.get(a.status, a.status) }}</span>
+            {% endif %}
+
+            {% if is_admin %}
+            <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#resumeModal{{ a.id }}">审核简历</button>
+            {% if tp and tp.resume_filename and not a.resume_pushed %}
+            <form method="post" action="{{ url_for('crud.application_push_resume', app_id=a.id) }}">
+              <button class="btn btn-sm btn-outline-success">推送简历</button>
+            </form>
+            {% endif %}
+            {% elif is_teacher and current_user.id == a.teacher_id and tp and tp.resume_filename %}
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.resume_view', profile_id=tp.id) }}" target="_blank">查看简历</a>
+            {% endif %}
+          </div>
         </div>
+
+        {% if current_user and current_user.id == order.publisher_id and a.status == 'completed' %}
+        <div class="border-bottom py-2">
+          {% if a.rating %}
+          <span class="text-muted">已评分：<span class="text-warning">{{ '⭐' * a.rating }}</span></span>
+          {% else %}
+          <form method="post" action="{{ url_for('crud.application_rate', app_id=a.id) }}" class="d-flex gap-2 align-items-center">
+            <span class="text-muted">为教员评分：</span>
+            <select name="score" class="form-select form-select-sm" style="width:auto">
+              {% for s in [5, 4, 3, 2, 1] %}<option value="{{ s }}">{{ s }} 星</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-warning">提交评分</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {% if is_admin %}
+        <div class="modal fade" id="resumeModal{{ a.id }}" tabindex="-1">
+          <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">审核简历 · {{ users.get(a.teacher_id).nickname if users.get(a.teacher_id) else a.teacher_id }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div class="mb-2">
+                  审核状态：
+                  <span class="badge text-bg-{{ resume_badge.get(tp.resume_status if tp else 'pending', 'secondary') }}">{{ resume_label.get(tp.resume_status if tp else 'pending', '未提交') }}</span>
+                  {% if tp and tp.resume_status == 'rejected' and tp.resume_reason %}<span class="text-danger small ms-2">原因：{{ tp.resume_reason }}</span>{% endif %}
+                </div>
+                {% if tp and tp.resume_filename %}
+                <div class="mb-2">
+                  简历文件：
+                  <a href="{{ url_for('main.resume_view', profile_id=tp.id) }}" target="_blank">{{ tp.resume_original_name or '查看简历' }}</a>
+                </div>
+                {% else %}
+                <div class="text-muted">（该教员尚未上传简历）</div>
+                {% endif %}
+              </div>
+              {% if tp and tp.resume_filename %}
+              <div class="modal-footer d-flex justify-content-between">
+                <form method="post" action="{{ url_for('main.resume_review', profile_id=tp.id) }}" class="d-flex gap-2 align-items-center flex-grow-1">
+                  <input type="text" name="reason" class="form-control" placeholder="不通过原因（可选）">
+                  <button class="btn btn-outline-danger text-nowrap" name="action" value="reject">不通过</button>
+                </form>
+                <form method="post" action="{{ url_for('main.resume_review', profile_id=tp.id) }}">
+                  <button class="btn btn-success" name="action" value="approve">通过</button>
+                </form>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endif %}
         {% else %}
         <p class="text-muted mb-0">暂无接单记录</p>
         {% endfor %}
@@ -114,20 +220,62 @@
 
 {% block scripts %}
 <script>
+function showPublisherWechat(btn) {
+  const wx = btn.getAttribute('data-wechat');
+  const s = document.createElement('span');
+  s.className = 'text-success fw-semibold ms-2';
+  s.textContent = '微信：' + (wx ? wx : '未填写');
+  btn.replaceWith(s);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
 async function match() {
   const box = document.getElementById('match_result');
-  box.textContent = '推荐中…（首次推理较慢）';
+  box.innerHTML = '<div class="text-muted">推荐中…（首次推理较慢）</div>';
   try {
     const resp = await fetch('/api/agent/match', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ order_id: {{ order.id }} })
     });
     const data = await resp.json();
-    if (!data.ok) { box.textContent = '推荐失败：' + (data.error || ''); return; }
-    box.textContent = JSON.stringify(data.recommendations, null, 2);
+    if (!data.ok) { box.innerHTML = '<div class="text-danger">推荐失败：' + esc(data.error || '') + '</div>'; return; }
+    const recs = data.recommendations || [];
+    if (!recs.length) { box.innerHTML = '<div class="text-muted">暂无匹配教员</div>'; return; }
+    box.innerHTML = recs.map((r, i) => {
+      const name = r.real_name || r.nickname || ('教员 #' + r.teacher_id);
+      const school = [r.school, r.major, r.degree].filter(Boolean).join(' · ');
+      const meta = [r.gender, r.region, (r.experience_years != null ? r.experience_years + ' 年' : '')].filter(Boolean).join(' · ');
+      return '<div class="border rounded p-3 mb-2 bg-white">'
+        + '<div class="d-flex justify-content-between align-items-start">'
+        +   '<div>'
+        +     '<span class="badge text-bg-primary me-1">第 ' + (i + 1) + ' 名</span>'
+        +     '<span class="fw-semibold">' + esc(name) + '</span>'
+        +     (meta ? '<span class="text-muted small ms-1">' + esc(meta) + '</span>' : '')
+        +   '</div>'
+        +   '<span class="badge text-bg-success">' + esc(r.score) + ' 分</span>'
+        + '</div>'
+        + (school ? '<div class="small text-muted mt-1">' + esc(school) + '</div>' : '')
+        + (r.reason ? '<div class="small mt-1">💡 ' + esc(r.reason) + '</div>' : '')
+        + '<div class="mt-2 d-flex gap-2 align-items-center">'
+        +   '<button class="btn btn-sm btn-outline-secondary" onclick="showEmpNo(this)" data-no="' + esc(r.employee_no || '') + '">获取教员工号</button>'
+        +   '<span class="text-muted small">' + (r.rating_count ? '⭐ ' + r.rating : '暂无评分') + '</span>'
+        + '</div>'
+        + '</div>';
+    }).join('');
   } catch (e) {
-    box.textContent = '请求失败：' + e.message;
+    box.innerHTML = '<div class="text-danger">请求失败：' + esc(e.message) + '</div>';
   }
+}
+
+function showEmpNo(btn) {
+  const no = btn.getAttribute('data-no');
+  const s = document.createElement('span');
+  s.className = 'text-primary fw-semibold ms-2';
+  s.textContent = '工号：' + (no || '未分配');
+  btn.replaceWith(s);
 }
 </script>
 {% endblock %}
