@@ -85,7 +85,7 @@ async function parse() {
   const btn = document.getElementById('parse_btn');
   const status = document.getElementById('parse_status');
   btn.disabled = true;
-  status.textContent = '解析中…（首次较慢）';
+  status.textContent = '解析中…';
   try {
     const resp = await fetch('/api/agent/parse', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -110,7 +110,7 @@ async function parse() {
     let si = r.student_info;
     if (si && typeof si === 'object') si = JSON.stringify(si);
     setVal('student_info', si);
-    status.textContent = data.cache_hit ? '已解析（命中缓存）' : '已解析（首次推理）';
+    status.textContent = data.cache_hit ? '已解析（命中缓存）' : '已解析';
   } catch (e) {
     status.textContent = '请求失败：' + e.message;
   } finally {

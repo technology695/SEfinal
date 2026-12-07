@@ -42,6 +42,16 @@ class AINotReady(RuntimeError):
 
 # ---------------------------------------------------------------- 配置读取
 
+def _provider():
+    try:
+        from flask import current_app
+
+        value = str(current_app.config.get("AI_PROVIDER") or "ollama")
+    except Exception:
+        value = os.environ.get("AI_PROVIDER") or "ollama"
+    return value.strip().lower()
+
+
 def _base_url():
     try:
         from flask import current_app
@@ -51,13 +61,35 @@ def _base_url():
         return os.environ.get("OLLAMA_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
 
 
+def _deepseek_key():
+    try:
+        from flask import current_app
+
+        return str(current_app.config.get("DEEPSEEK_API_KEY") or "").strip()
+    except Exception:
+        return str(os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+
+
+def _deepseek_base_url():
+    try:
+        from flask import current_app
+
+        value = current_app.config.get("DEEPSEEK_BASE_URL")
+    except Exception:
+        value = os.environ.get("DEEPSEEK_BASE_URL")
+    return str(value or "https://api.deepseek.com").rstrip("/")
+
+
 def _model():
     try:
         from flask import current_app
 
-        return str(current_app.config["LLM_MODEL"])
+        value = str(current_app.config.get("LLM_MODEL") or "").strip()
     except Exception:
-        return os.environ.get("LLM_MODEL", DEFAULT_MODEL)
+        value = str(os.environ.get("LLM_MODEL") or "").strip()
+    if value:
+        return value
+    return DEFAULT_MODEL if _provider() == "ollama" else ""
 
 
 def _data_dir():
@@ -245,7 +277,9 @@ def _pull_model():
 # ---------------------------------------------------------------- 对外接口
 
 def provision():
-    """启动后台安装线程。已在运行时返回 False。"""
+    """启动后台安装线程。已在运行时返回 False。云端模式不支持本地安装。"""
+    if _provider() == "deepseek":
+        return False
     global _worker
     with _lock:
         if _worker is not None and _worker.is_alive():
@@ -283,6 +317,23 @@ def _provision_worker():
 
 def snapshot():
     """给前端的状态快照（含实时探测）。"""
+    if _provider() == "deepseek":
+        key_ready = bool(_deepseek_key())
+        return {
+            "provider": "deepseek",
+            "status": "ready" if key_ready else "failed",
+            "message": "DeepSeek 云端服务已就绪" if key_ready else "",
+            "progress": 100 if key_ready else None,
+            "error": "" if key_ready else "未配置 DeepSeek API Key，请联系管理员。",
+            "ready": key_ready,
+            "server_up": False,
+            "model": _model(),
+            "model_installed": key_ready,
+            "base_url": _deepseek_base_url(),
+            "ollama_exe": "",
+            "install_supported": False,
+        }
+
     server = _server_up()
     model_ok = _has_model() if server else False
     ready = server and model_ok
@@ -294,6 +345,8 @@ def snapshot():
         ready=ready,
         base_url=_base_url(),
         ollama_exe=str(find_ollama_exe() or ""),
+        provider="ollama",
+        install_supported=True,
     )
     if ready and st["status"] != "ready":
         st["status"] = "ready"
@@ -305,6 +358,11 @@ def snapshot():
 
 def ensure_ready():
     """请求前调用：不可用则抛 AINotReady；可用则静默启动已安装的服务。"""
+    if _provider() == "deepseek":
+        if _deepseek_key() and _model():
+            return
+        raise AINotReady("未配置 DeepSeek API Key，请联系管理员配置。")
+
     status = _STATE["status"]
     if status in ("checking", "downloading", "installing", "starting", "pulling_model"):
         p = _STATE.get("progress")
@@ -326,6 +384,8 @@ def ensure_ready():
 
 def start_if_installed():
     """启动时调用：本机已装 Ollama 就顺手拉起服务，不影响主流程。"""
+    if _provider() == "deepseek":
+        return False
     try:
         if _server_up():
             return True

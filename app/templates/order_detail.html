@@ -234,7 +234,7 @@ function esc(s) {
 
 async function match() {
   const box = document.getElementById('match_result');
-  box.innerHTML = '<div class="text-muted">推荐中…（首次推理较慢）</div>';
+  box.innerHTML = '<div class="text-muted">推荐中…</div>';
   try {
     const resp = await fetch('/api/agent/match', {
       method: 'POST', headers: {'Content-Type': 'application/json'},

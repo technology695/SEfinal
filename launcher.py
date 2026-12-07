@@ -25,6 +25,7 @@ def _default_data_dir() -> Path:
 
 container = os.environ.get('CONTAINER_MODE') == '1'
 port = int(os.environ.get('TUTOR_PORT', '5000'))
+host = os.environ.get('TUTOR_HOST') or ('0.0.0.0' if container else '127.0.0.1')
 if not container:
     data_dir = os.environ.get('TUTOR_DATA_DIR')
     root = Path(data_dir) if data_dir else _default_data_dir()
@@ -49,13 +50,15 @@ with app.app_context():
         expand_demo()
         ensure_teacher1()
 if not container:
-    # 本机已安装 Ollama 时后台拉起服务；未安装则等用户在 AI 页面点「安装 AI 组件」
-    try:
-        from app.agent import runtime as ai_runtime
+    # 仅本地 Ollama 模式才在后台拉起本地服务；DeepSeek 模式不碰本机 Ollama。
+    if str(app.config.get("AI_PROVIDER") or "ollama").lower() == "ollama":
+        try:
+            from app.agent import runtime as ai_runtime
 
-        threading.Thread(target=ai_runtime.start_if_installed, daemon=True).start()
-    except Exception:
-        pass
+            threading.Thread(target=ai_runtime.start_if_installed, daemon=True).start()
+        except Exception:
+            pass
     print(f'家教信息平台：http://127.0.0.1:{port}   关闭此窗口即可停止。', flush=True)
-    threading.Timer(1.5, lambda: webbrowser.open(f'http://127.0.0.1:{port}')).start()
-serve(app, host='0.0.0.0' if container else '127.0.0.1', port=port)
+    if not os.environ.get('TUTOR_NO_BROWSER'):
+        threading.Timer(1.5, lambda: webbrowser.open(f'http://127.0.0.1:{port}')).start()
+serve(app, host=host, port=port)

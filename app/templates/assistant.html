@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% block title %}智能助手 · 家教信息平台{% endblock %}
 {% block content %}
-  <h1 class="mb-1">智能助手</h1>
-  <p class="text-muted mb-3">大模型智能体：找老师 / 找学生 / 家教咨询（感知 → 决策 → 执行）</p>
+  <h1 class="mb-3">智能助手</h1>
 
   <div id="ai_banner" class="mb-3"></div>
 
@@ -92,7 +91,7 @@ function renderAll() {
     } else {
       const box = document.createElement('div');
       box.className = 'p-3 border-top';
-      if (m.pending) box.innerHTML = '<span class="text-muted">智能体思考中…（首次推理较慢）</span>';
+      if (m.pending) box.innerHTML = '<span class="text-muted">智能体思考中…</span>';
       else renderResult(box, m.data || { ok: false, error: '（无内容）' }, m);
       chat.appendChild(box);
     }

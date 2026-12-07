@@ -42,8 +42,14 @@
       return '<div class="alert alert-warning mb-0">无法读取 AI 组件状态，请稍后重试。</div>';
     }
     if (st.ready) {
-      return '<div class="alert alert-success mb-0">✅ AI 组件已就绪。</div>' +
+      return '<div class="alert alert-success mb-0">✅ AI 服务已就绪。</div>' +
         '<button class="btn btn-sm btn-primary mt-2" type="button" data-act="retry">重试</button>';
+    }
+    if (st.install_supported === false) {
+      return '<div class="alert alert-danger mb-0">' +
+        '<div class="fw-semibold">AI 服务配置不可用</div>' +
+        '<div class="small mt-1">' + esc(st.error || st.message || '请联系管理员配置 AI 服务。') + '</div>' +
+        '</div>';
     }
     if (isBusy(st)) {
       return '<div class="alert alert-info mb-0">' +

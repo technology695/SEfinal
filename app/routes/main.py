@@ -1,4 +1,4 @@
-"""主页 / 教员列表 / 智能解析 Demo 入口。"""
+"""主页 / 教员列表。"""
 import os
 import uuid
 
@@ -303,11 +303,6 @@ def resume_view(profile_id):
 @bp.route("/assistant")
 def assistant_page():
     return render_template("assistant.html")
-
-
-@bp.route("/demo")
-def demo():
-    return render_template("index.html")
 
 
 @bp.route("/api/health")

@@ -1,5 +1,6 @@
 # Python 运行时
 venv/
+.venv/
 __pycache__/
 *.pyc
 *.pyo
@@ -15,6 +16,15 @@ work process.md
 *.sqlite3
 *.db
 nohup.out
+data/
+*.sock
+.mysql/
+.mysql-data/
+.mysql-run/
+.mysql-undo/
+.deps/
+mysql-data/
+mysql-undo/
 
 # 上传的简历文件（含个人隐私，不入库）
 uploads/

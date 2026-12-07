@@ -25,7 +25,13 @@ services:
       - "127.0.0.1:5000:5000"
     environment:
       DATABASE_URL: mysql+pymysql://tutor:${MYSQL_PASSWORD:-tutor_demo_password}@db:3306/tutor_platform?charset=utf8mb4
-      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      AI_PROVIDER: ${AI_PROVIDER:-deepseek}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_DISABLE_THINKING: ${DEEPSEEK_DISABLE_THINKING:-1}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-30}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       SECRET_KEY: ${SECRET_KEY:-change-this-demo-secret}
     volumes:
       - ./docker-data/uploads:/data/uploads
