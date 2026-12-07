@@ -16,7 +16,7 @@ class Config:
     DB_PASSWORD = os.environ.get("DB_PASSWORD", "root")
     DB_NAME = os.environ.get("DB_NAME", "tutor_platform")
 
-    SQLALCHEMY_DATABASE_URI = (
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or (
         f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
         "?charset=utf8mb4"
     )
@@ -28,6 +28,6 @@ class Config:
     LLM_MODEL = os.environ.get("LLM_MODEL", "qwen2.5:1.5b")
 
     # ---- 简历文件上传（PDF / Word）----
-    UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
+    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads"))
     RESUME_UPLOAD_DIR = os.path.join(UPLOAD_FOLDER, "resumes")
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 单文件上限 16MB

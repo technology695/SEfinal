@@ -18,6 +18,9 @@ nohup.out
 
 # 上传的简历文件（含个人隐私，不入库）
 uploads/
+docker-data/
+dist/
+build/
 
 # 课程提供的模板 / 要求文档（不入库）
 *.docx

@@ -4,15 +4,38 @@
 - POST /api/agent/match      需求单 → 教员推荐（Top-N + 推荐理由，写 match_logs）
 - POST /api/agent/assistant  统一智能助手：找老师 / 找学生 / 咨询
 """
+import openai
 from flask import Blueprint, jsonify, request
 
 from app.agent import assistant as assistant_agent
 from app.agent import logs
 from app.agent import matcher as matcher_agent
 from app.agent import parser as parser_agent
+from app.agent import runtime as ai_runtime
 from app.models import TeacherProfile, TutorOrder, User
 
 bp = Blueprint("agent", __name__, url_prefix="/api/agent")
+
+_AI_DOWN_ERRORS = (ai_runtime.AINotReady, openai.APIConnectionError, openai.APITimeoutError)
+
+
+def _ai_down(exc):
+    """AI 运行时不可用：返回 503 + 状态快照，前端据此渲染「一键安装」卡片。"""
+    message = str(exc) or "AI 服务不可用"
+    if isinstance(exc, (openai.APIConnectionError, openai.APITimeoutError)):
+        message = "无法连接本地 AI 服务（Ollama），请点击下方「安装 AI 组件」或稍后重试。"
+    return jsonify({"ok": False, "error": message, "ai_status": ai_runtime.snapshot()}), 503
+
+
+@bp.get("/runtime/status")
+def runtime_status():
+    return jsonify(ai_runtime.snapshot())
+
+
+@bp.post("/runtime/provision")
+def runtime_provision():
+    started = ai_runtime.provision()
+    return jsonify({"ok": True, "started": started, "state": ai_runtime.snapshot()})
 
 
 @bp.post("/parse")
@@ -22,7 +45,10 @@ def parse():
     if not text:
         return jsonify({"ok": False, "error": "请填写需求描述"}), 400
 
-    requirement, hit = parser_agent.parse_requirement(text)
+    try:
+        requirement, hit = parser_agent.parse_requirement(text)
+    except _AI_DOWN_ERRORS as exc:
+        return _ai_down(exc)
     if requirement is None:
         return jsonify({"ok": False, "error": "解析失败，请重试"}), 502
 
@@ -54,7 +80,10 @@ def match():
             return jsonify({"ok": False, "error": "缺少 requirement"}), 400
 
     teachers = TeacherProfile.query.all()
-    recommendations, hit = matcher_agent.recommend(requirement, teachers, top_n=3)
+    try:
+        recommendations, hit = matcher_agent.recommend(requirement, teachers, top_n=3)
+    except _AI_DOWN_ERRORS as exc:
+        return _ai_down(exc)
 
     # 补充展示字段（姓名/学校/工号等），供前端渲染成可读卡片
     tids = [r["teacher_id"] for r in recommendations]
@@ -93,4 +122,7 @@ def match():
 def assistant():
     data = request.get_json(silent=True) or {}
     text = (data.get("text") or "").strip()
-    return jsonify(assistant_agent.assistant.run(text))
+    try:
+        return jsonify(assistant_agent.assistant.run(text))
+    except _AI_DOWN_ERRORS as exc:
+        return _ai_down(exc)

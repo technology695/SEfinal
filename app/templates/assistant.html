@@ -4,6 +4,8 @@
   <h1 class="mb-1">智能助手</h1>
   <p class="text-muted mb-3">大模型智能体：找老师 / 找学生 / 家教咨询（感知 → 决策 → 执行）</p>
 
+  <div id="ai_banner" class="mb-3"></div>
+
   <div class="card mb-3">
     <div class="card-body p-0" id="chat" style="max-height: 62vh; overflow-y: auto; min-height: 260px;"></div>
     <div class="card-footer bg-white">
@@ -35,8 +37,12 @@ async function ask() {
   const text = input.value.trim();
   if (!text) return;
   input.value = '';
+  await send(text);
+}
+
+async function send(text) {
   history.push({ role: 'user', text });
-  const pending = { role: 'bot', pending: true };
+  const pending = { role: 'bot', pending: true, retryText: text };
   history.push(pending);
   save();
   renderAll();
@@ -45,7 +51,8 @@ async function ask() {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ text })
     });
-    const data = await resp.json();
+    let data = {};
+    try { data = await resp.json(); } catch (e) { data = { ok: false, error: '服务返回异常（HTTP ' + resp.status + '）' }; }
     pending.pending = false;
     pending.data = data;
   } catch (e) {
@@ -54,6 +61,15 @@ async function ask() {
   }
   save();
   renderAll();
+}
+
+function retryLast(text) {
+  while (history.length && history[history.length - 1].role === 'bot') history.pop();
+  const last = history[history.length - 1];
+  if (last && last.role === 'user' && last.text === text) history.pop();
+  save();
+  renderAll();
+  send(text);
 }
 
 function clearChat() {
@@ -77,7 +93,7 @@ function renderAll() {
       const box = document.createElement('div');
       box.className = 'p-3 border-top';
       if (m.pending) box.innerHTML = '<span class="text-muted">智能体思考中…（首次推理较慢）</span>';
-      else renderResult(box, m.data || { ok: false, error: '（无内容）' });
+      else renderResult(box, m.data || { ok: false, error: '（无内容）' }, m);
       chat.appendChild(box);
     }
   }
@@ -92,9 +108,15 @@ function addMsg(chat, text, align) {
   chat.appendChild(d);
 }
 
-function renderResult(box, data) {
+function renderResult(box, data, m) {
   if (!data.ok) {
-    box.innerHTML = '<span class="text-danger">' + esc(data.error || '出错了') + '</span>';
+    box.innerHTML = '<span class="text-danger">' + esc(data.error || '出错了') + '</span>' +
+      (data.ai_status ? '<div class="ai-runtime mt-2"></div>' : '');
+    const slot = box.querySelector('.ai-runtime');
+    if (slot) {
+      const retryText = (m && m.retryText) || '';
+      AIRuntime.renderInstall(slot, () => retryLast(retryText), data.ai_status);
+    }
     return;
   }
   if (data.intent === 'chat') {
@@ -178,5 +200,15 @@ function esc(s) {
 
 load();
 renderAll();
+
+// 页面打开先探测 AI 组件；未就绪时在顶部展示安装入口
+(function () {
+  const banner = document.getElementById('ai_banner');
+  (async () => {
+    const st = await AIRuntime.getStatus();
+    if (st && !st.ready) AIRuntime.renderInstall(banner, () => location.reload(), st);
+    if (st && AIRuntime.isBusy(st)) AIRuntime.renderInstall(banner, () => location.reload(), st);
+  })();
+})();
 </script>
 {% endblock %}

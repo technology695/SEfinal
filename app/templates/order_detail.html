@@ -241,7 +241,13 @@ async function match() {
       body: JSON.stringify({ order_id: {{ order.id }} })
     });
     const data = await resp.json();
-    if (!data.ok) { box.innerHTML = '<div class="text-danger">推荐失败：' + esc(data.error || '') + '</div>'; return; }
+    if (!data.ok) {
+      box.innerHTML = '<div class="text-danger">推荐失败：' + esc(data.error || '') + '</div>' +
+        (data.ai_status ? '<div class="ai-runtime mt-2"></div>' : '');
+      const slot = box.querySelector('.ai-runtime');
+      if (slot) AIRuntime.renderInstall(slot, () => match(), data.ai_status);
+      return;
+    }
     const recs = data.recommendations || [];
     if (!recs.length) { box.innerHTML = '<div class="text-muted">暂无匹配教员</div>'; return; }
     box.innerHTML = recs.map((r, i) => {

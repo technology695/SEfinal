@@ -3,3 +3,5 @@ flask-sqlalchemy>=3.1
 pymysql>=1.1
 cryptography>=42.0
 openai>=1.30
+requests>=2.31
+waitress>=3.0

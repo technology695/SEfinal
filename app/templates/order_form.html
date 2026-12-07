@@ -16,6 +16,7 @@
       placeholder="例如：帮我找一位女老师，教初二数学，南山区后海附近，孩子函数和几何比较弱，课时费120左右，人教版教材"></textarea>
     <button type="button" id="parse_btn" class="btn btn-primary" onclick="parse()">智能解析</button>
     <span id="parse_status" class="text-muted ms-2"></span>
+    <div id="parse_runtime" class="mt-3"></div>
   </div>
 </div>
 
@@ -91,7 +92,13 @@ async function parse() {
       body: JSON.stringify({ text })
     });
     const data = await resp.json();
-    if (!data.ok) { status.textContent = '解析失败：' + (data.error || ''); return; }
+    if (!data.ok) {
+      status.textContent = '解析失败：' + (data.error || '');
+      if (data.ai_status) {
+        AIRuntime.renderInstall(document.getElementById('parse_runtime'), () => parse(), data.ai_status);
+      }
+      return;
+    }
     const r = data.requirement || {};
     setVal('grade', r.grade);
     setVal('subject', r.subject);

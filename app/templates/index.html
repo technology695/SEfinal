@@ -11,6 +11,7 @@
         placeholder="例如：我想给我初二儿子找个英语老师，家在南山，预算150左右一小时，要女老师，教材用人教版，想补口语和语法"></textarea>
       <button id="btn" class="btn btn-primary" onclick="parse()">智能解析</button>
       <span id="status" class="text-muted ms-2"></span>
+      <div id="ai_runtime" class="mt-3"></div>
     </div>
   </div>
 
@@ -56,6 +57,9 @@
         status.textContent = data.ok
           ? (data.cache_hit ? '（命中缓存，秒回）' : '（首次推理）')
           : '';
+        if (data.ai_status) {
+          AIRuntime.renderInstall(document.getElementById('ai_runtime'), () => parse(), data.ai_status);
+        }
       } catch (e) {
         result.textContent = '请求失败：' + e.message;
         status.textContent = '';

@@ -9,6 +9,7 @@ import json
 
 from openai import OpenAI
 
+from app.agent import runtime
 from app.extensions import db
 from app.models import LlmCache
 
@@ -43,6 +44,9 @@ def cached_llm(prompt, system=None):
         hit.hit_count = (hit.hit_count or 0) + 1
         db.session.commit()
         return hit.output, True
+
+    # 缓存未命中才需要真正推理：先确保本机 Ollama 服务与模型可用
+    runtime.ensure_ready()
 
     messages = []
     if system:

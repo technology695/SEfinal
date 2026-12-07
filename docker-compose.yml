@@ -1,0 +1,31 @@
+name: tutor-platform
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-tutor_demo_root}
+      MYSQL_DATABASE: tutor_platform
+      MYSQL_USER: tutor
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-tutor_demo_password}
+    volumes:
+      - ./docker-data/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5000:5000"
+    environment:
+      DATABASE_URL: mysql+pymysql://tutor:${MYSQL_PASSWORD:-tutor_demo_password}@db:3306/tutor_platform?charset=utf8mb4
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      SECRET_KEY: ${SECRET_KEY:-change-this-demo-secret}
+    volumes:
+      - ./docker-data/uploads:/data/uploads
